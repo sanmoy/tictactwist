@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe - Twist Edition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <!-- AI thinking overlay -->
+        <div id="thinking-overlay" class="thinking-overlay">
+            <div class="spinner"></div>
+            <div class="thinking-text">AI is thinking...</div>
+        </div>
+
+        <div class="header">
+            <h1 id="game-title">Tic Tac Toe</h1>
+            <p>The Adjacency Twist (4x4)</p>
+        </div>
+
+        <div class="controls">
+            <!-- Mode selection -->
+            <div class="control-row">
+                <span class="control-label">Game Mode</span>
+                <div class="btn-group">
+                    <button id="mode-pve" class="btn-option active">vs Computer</button>
+                    <button id="mode-pvp" class="btn-option">Local 2-Player</button>
+                </div>
+            </div>
+
+            <!-- Play setting (only for PvE) -->
+            <div class="control-row" id="pve-settings">
+                <span class="control-label">Play As</span>
+                <div class="btn-group">
+                    <button id="play-x" class="btn-option active x-theme">X (First)</button>
+                    <button id="play-o" class="btn-option">O (Second)</button>
+                </div>
+            </div>
+
+            <!-- Lifeline Button (Only for Player 2 / O) -->
+            <div class="control-row" id="lifeline-row">
+                <span class="control-label">P2 Lifeline</span>
+                <button id="lifeline-btn" class="btn-lifeline" disabled>Use Lifeline</button>
+            </div>
+
+            <!-- Reset -->
+            <button id="reset-btn" class="btn-reset">New Game</button>
+        </div>
+
+        <!-- Status display -->
+        <div class="status-bar">
+            <span id="status-text">Player X's Turn</span>
+            <div class="turn-indicator">
+                <span id="turn-dot" class="turn-dot x-turn"></span>
+            </div>
+        </div>
+
+        <!-- 4x4 Board -->
+        <div class="board-container" id="board">
+            <!-- Dynamically populated by game.js -->
+        </div>
+
+        <!-- Rules panel -->
+        <div class="rules-panel">
+            <h3>📖 Rules & Twist</h3>
+            <ul>
+                <li>Get 4 consecutive marks in a row, column, or diagonal to win.</li>
+                <li><strong>The Twist:</strong> You cannot play in any square adjacent (including diagonally) to the last cell marked by your opponent.</li>
+                <li>Blocked cells are locked and styled with warning patterns.</li>
+                <li><strong>Lifeline:</strong> Player 2 has a one-time lifeline to bypass the adjacency rule for a single move.</li>
+                <li>If a player has no legal moves left on their turn, the game ends in a <strong>Draw (Stalemate)</strong>.</li>
+            </ul>
+        </div>
+
+        <!-- Hint panel (hidden by default) -->
+        <div id="hint-panel" class="hint-panel" style="display: none;">
+            <span class="hint-icon">💡</span>
+            <span id="hint-text" class="hint-text">Calculating best moves...</span>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>

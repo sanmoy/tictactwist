@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe Twist - Symmetry & Lifeline Solve Simulation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap');
+        
+        :root {
+            --bg-gradient-start: #0f172a;
+            --bg-gradient-end: #020617;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --color-x: #6366f1;
+            --color-o: #f43f5e;
+            --color-draw: #64748b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(16px);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            text-align: center;
+            background: linear-gradient(to right, #818cf8, #f43f5e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-top: -0.5rem;
+        }
+
+        .stats-summary {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 1.2rem;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .stats-summary strong {
+            color: var(--text-primary);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 12px;
+            aspect-ratio: 1 / 1;
+            margin: 1rem 0;
+        }
+
+        .grid-cell {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 0.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .grid-cell .index-tag {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            opacity: 0.6;
+        }
+
+        .grid-cell .cell-type {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.05);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .grid-cell .result-title {
+            font-size: 1.2rem;
+            font-weight: 800;
+            margin-top: 10px;
+        }
+
+        .grid-cell .result-stats {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            text-align: center;
+        }
+
+        /* Result styling colors */
+        .result-win-x {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: rgba(99, 102, 241, 0.4);
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
+        }
+        .result-win-x .result-title {
+            color: #818cf8;
+        }
+
+        .result-win-o {
+            background: rgba(244, 63, 94, 0.15);
+            border-color: rgba(244, 63, 94, 0.4);
+            box-shadow: 0 0 15px rgba(244, 63, 94, 0.2);
+        }
+        .result-win-o .result-title {
+            color: #f43f5e;
+        }
+
+        .result-draw {
+            background: rgba(100, 116, 139, 0.1);
+            border-color: rgba(100, 116, 139, 0.2);
+        }
+        .result-draw .result-title {
+            color: var(--text-secondary);
+        }
+
+        .btn-solve {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            border: none;
+            padding: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-solve:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-solve:disabled {
+            background: #334155;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Symmetry & Lifeline Solve Simulator</h1>
+        <p class="subtitle">Solving 4x4 Tic-Tac-Toe Twist with Player 2 Adjacency Lifeline</p>
+        
+        <div class="stats-summary" id="intro-summary">
+            Click <strong>"Start Complete Simulation"</strong> below to evaluate all 16 starting moves. The browser will run a full retrograde minimax tree search for each starting square to determine the perfect-play outcome if Player 1 (X) opens on that square and **Player 2 (O) holds a single-use adjacency lifeline**.
+        </div>
+
+        <button id="solve-btn" class="btn-solve">Start Complete Simulation</button>
+
+        <div class="grid" id="grid">
+            <!-- Grid cells will be populated here -->
+        </div>
+
+        <div class="stats-summary" style="font-size: 0.82rem; border-color: rgba(245, 158, 11, 0.2);">
+            <strong>💡 Lifeline Rules in Solver:</strong><br>
+            • Player 1 (X) always moves first and has no lifeline.<br>
+            • Player 2 (O) has a one-time lifeline to place in an adjacent cell.<br>
+            • Minimax explores both using and preserving the lifeline, playing 100% perfectly.
+        </div>
+    </div>
+
+    <script>
+        const WINNING_LINES = [
+            [0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15], // Rows
+            [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15], // Columns
+            [0, 5, 10, 15], [3, 6, 9, 12]                                 // Diagonals
+        ];
+
+        function checkWin(board) {
+            for (let i = 0; i < WINNING_LINES.length; i++) {
+                const [a, b, c, d] = WINNING_LINES[i];
+                const val = board[a];
+                if (val !== null && val === board[b] && val === board[c] && val === board[d]) {
+                    return val;
+                }
+            }
+            return null;
+        }
+
+        function isAdjacent(idx1, idx2) {
+            if (idx1 === -1 || idx2 === -1) return false;
+            const r1 = Math.floor(idx1 / 4);
+            const c1 = idx1 % 4;
+            const r2 = Math.floor(idx2 / 4);
+            const c2 = idx2 % 4;
+            return Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1;
+        }
+
+        // Get legal moves, incorporating Player 2's lifeline
+        function getValidMoves(board, opponentLastMove, turn, lifelineSpent) {
+            const moves = [];
+            const isPlayer2 = (turn === 'O');
+            
+            for (let i = 0; i < 16; i++) {
+                if (board[i] === null) {
+                    if (opponentLastMove === -1) {
+                        moves.push(i);
+                    } else {
+                        const adjacent = isAdjacent(i, opponentLastMove);
+                        if (!adjacent) {
+                            moves.push(i);
+                        } else if (isPlayer2 && !lifelineSpent) {
+                            moves.push(i); // Lifeline allows playing adjacent cells
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        // Check if the current state is terminal and returns the winner/status
+        function getGameState(board, opponentLastMove, turn, lifelineSpent) {
+            const winner = checkWin(board);
+            if (winner) {
+                return { terminal: true, winner };
+            }
+            
+            // Check if the player whose turn it is now has any moves
+            const currentMoves = getValidMoves(board, opponentLastMove, turn, lifelineSpent);
+            if (currentMoves.length === 0) {
+                return { terminal: true, winner: 'Draw' };
+            }
+            
+            return { terminal: false, winner: null };
+        }
+
+        function sortMoves(board, moves, player) {
+            const opponent = player === 'X' ? 'O' : 'X';
+            const weights = moves.map(move => {
+                board[move] = player;
+                if (checkWin(board) === player) {
+                    board[move] = null;
+                    return 1000;
+                }
+                board[move] = opponent;
+                if (checkWin(board) === opponent) {
+                    board[move] = null;
+                    return 500;
+                }
+                board[move] = null;
+                const row = Math.floor(move / 4);
+                const col = move % 4;
+                if ((row === 1 || row === 2) && (col === 1 || col === 2)) return 10;
+                if ((row === 0 || row === 3) && (col === 0 || col === 3)) return 5;
+                return 1;
+            });
+            const zipped = moves.map((move, i) => ({ move, weight: weights[i] }));
+            zipped.sort((a, b) => b.weight - a.weight);
+            for (let i = 0; i < moves.length; i++) {
+                moves[i] = zipped[i].move;
+            }
+        }
+
+        // Global solver cache
+        const cache = new Map();
+        let totalEvaluated = 0;
+
+        // Player 1 = X (maximizing), Player 2 = O (minimizing)
+        // Score: +1 = X win, -1 = O win, 0 = Draw
+        function minimax(board, opponentLastMove, turn, depth, alpha, beta, lifelineSpent) {
+            const stateKey = board.map(x => x === null ? '.' : x).join('') + '|' + 
+                              opponentLastMove + '|' + turn + '|' + (lifelineSpent ? '1' : '0');
+            if (cache.has(stateKey)) {
+                return cache.get(stateKey);
+            }
+
+            totalEvaluated++;
+
+            const state = getGameState(board, opponentLastMove, turn, lifelineSpent);
+            if (state.terminal) {
+                let score = 0;
+                if (state.winner === 'X') score = 1;
+                else if (state.winner === 'O') score = -1;
+                return { score, move: -1 };
+            }
+
+            const isMaximizing = (turn === 'X');
+            const validMoves = getValidMoves(board, opponentLastMove, turn, lifelineSpent);
+            sortMoves(board, validMoves, turn);
+
+            let bestScore = isMaximizing ? -Infinity : Infinity;
+            let bestMove = -1;
+
+            for (let i = 0; i < validMoves.length; i++) {
+                const move = validMoves[i];
+                board[move] = turn;
+                
+                const nextTurn = (turn === 'X' ? 'O' : 'X');
+                const isPlayer2 = (turn === 'O');
+                const wasAdjacent = isAdjacent(move, opponentLastMove);
+                const nextLifelineSpent = lifelineSpent || (isPlayer2 && wasAdjacent);
+                
+                const result = minimax(board, move, nextTurn, depth + 1, alpha, beta, nextLifelineSpent);
+                board[move] = null;
+
+                if (isMaximizing) {
+                    if (result.score > bestScore) {
+                        bestScore = result.score;
+                        bestMove = move;
+                    }
+                    alpha = Math.max(alpha, bestScore);
+                    if (bestScore === 1) break; // Perfect win found
+                } else {
+                    if (result.score < bestScore) {
+                        bestScore = result.score;
+                        bestMove = move;
+                    }
+                    beta = Math.min(beta, bestScore);
+                    if (bestScore === -1) break; // Perfect opponent win found
+                }
+
+                if (beta <= alpha) break;
+            }
+
+            const result = { score: bestScore, move: bestMove };
+            cache.set(stateKey, result);
+            return result;
+        }
+
+        // Symmetry types
+        function getSymmetryType(idx) {
+            const corners = [0, 3, 12, 15];
+            const centers = [5, 6, 9, 10];
+            if (corners.includes(idx)) return 'Corner';
+            if (centers.includes(idx)) return 'Center';
+            return 'Edge';
+        }
+
+        // Initialize empty cells
+        const grid = document.getElementById('grid');
+        for (let i = 0; i < 16; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell';
+            cell.id = `cell-${i}`;
+            cell.innerHTML = `
+                <span class="index-tag">${i}</span>
+                <span class="cell-type">${getSymmetryType(i)}</span>
+                <span class="result-title">-</span>
+                <span class="result-stats">Ready</span>
+            `;
+            grid.appendChild(cell);
+        }
+
+        document.getElementById('solve-btn').addEventListener('click', () => {
+            document.getElementById('solve-btn').disabled = true;
+            document.getElementById('solve-btn').textContent = "Simulating...";
+            
+            setTimeout(() => {
+                const startSimulationTime = performance.now();
+                let xWinCount = 0;
+                let oWinCount = 0;
+                let drawCount = 0;
+                
+                for (let startCell = 0; startCell < 16; startCell++) {
+                    const board = Array(16).fill(null);
+                    // Player 1 (X) starts on this cell
+                    board[startCell] = 'X';
+                    
+                    const startTime = performance.now();
+                    const stateCounterBefore = totalEvaluated;
+                    
+                    // O's turn next, opponent's last move was startCell, lifeline has not been spent
+                    const res = minimax(board, startCell, 'O', 0, -Infinity, Infinity, false);
+                    
+                    const duration = performance.now() - startTime;
+                    const statesEvaluated = totalEvaluated - stateCounterBefore;
+                    
+                    const cellEl = document.getElementById(`cell-${startCell}`);
+                    
+                    if (res.score === 1) {
+                        cellEl.className = 'grid-cell result-win-x';
+                        cellEl.querySelector('.result-title').textContent = 'X WINS';
+                        xWinCount++;
+                    } else if (res.score === -1) {
+                        cellEl.className = 'grid-cell result-win-o';
+                        cellEl.querySelector('.result-title').textContent = 'O WINS';
+                        oWinCount++;
+                    } else {
+                        cellEl.className = 'grid-cell result-draw';
+                        cellEl.querySelector('.result-title').textContent = 'DRAW';
+                        drawCount++;
+                    }
+                    
+                    cellEl.querySelector('.result-stats').innerHTML = `
+                        Time: ${duration.toFixed(1)}ms<br>
+                        States: ${statesEvaluated}
+                    `;
+                }
+                
+                const totalDuration = performance.now() - startSimulationTime;
+                
+                document.getElementById('intro-summary').innerHTML = `
+                    <strong>Simulation Complete!</strong><br>
+                    • Total Time: <strong>${totalDuration.toFixed(1)}ms</strong><br>
+                    • Total Unique States Analyzed: <strong>${cache.size}</strong><br>
+                    • Summary of Results:<br>
+                      - Opens where <strong>X (Player 1) wins</strong>: <strong>${xWinCount} / 16</strong><br>
+                      - Opens where <strong>O (Player 2 with Lifeline) wins</strong>: <strong>${oWinCount} / 16</strong><br>
+                      - Opens leading to a <strong>Draw</strong>: <strong>${drawCount} / 16</strong>
+                `;
+                
+                document.getElementById('solve-btn').textContent = "Simulation Finished";
+            }, 100);
+        });
+    </script>
+</body>
+</html>
