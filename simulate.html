@@ -211,162 +211,19 @@
         </div>
     </div>
 
+    <script src="solver-core.js"></script>
     <script>
-        const WINNING_LINES = [
-            [0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15], // Rows
-            [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15], // Columns
-            [0, 5, 10, 15], [3, 6, 9, 12]                                 // Diagonals
-        ];
-
-        function checkWin(board) {
-            for (let i = 0; i < WINNING_LINES.length; i++) {
-                const [a, b, c, d] = WINNING_LINES[i];
-                const val = board[a];
-                if (val !== null && val === board[b] && val === board[c] && val === board[d]) {
-                    return val;
-                }
-            }
-            return null;
-        }
-
-        function isAdjacent(idx1, idx2) {
-            if (idx1 === -1 || idx2 === -1) return false;
-            const r1 = Math.floor(idx1 / 4);
-            const c1 = idx1 % 4;
-            const r2 = Math.floor(idx2 / 4);
-            const c2 = idx2 % 4;
-            return Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1;
-        }
-
-        // Get legal moves, incorporating Player 2's lifeline
-        function getValidMoves(board, opponentLastMove, turn, lifelineSpent) {
-            const moves = [];
-            const isPlayer2 = (turn === 'O');
-            
-            for (let i = 0; i < 16; i++) {
-                if (board[i] === null) {
-                    if (opponentLastMove === -1) {
-                        moves.push(i);
-                    } else {
-                        const adjacent = isAdjacent(i, opponentLastMove);
-                        if (!adjacent) {
-                            moves.push(i);
-                        } else if (isPlayer2 && !lifelineSpent) {
-                            moves.push(i); // Lifeline allows playing adjacent cells
-                        }
-                    }
-                }
-            }
-            return moves;
-        }
-
-        // Check if the current state is terminal and returns the winner/status
-        function getGameState(board, opponentLastMove, turn, lifelineSpent) {
-            const winner = checkWin(board);
-            if (winner) {
-                return { terminal: true, winner };
-            }
-            
-            // Check if the player whose turn it is now has any moves
-            const currentMoves = getValidMoves(board, opponentLastMove, turn, lifelineSpent);
-            if (currentMoves.length === 0) {
-                return { terminal: true, winner: 'Draw' };
-            }
-            
-            return { terminal: false, winner: null };
-        }
-
-        function sortMoves(board, moves, player) {
-            const opponent = player === 'X' ? 'O' : 'X';
-            const weights = moves.map(move => {
-                board[move] = player;
-                if (checkWin(board) === player) {
-                    board[move] = null;
-                    return 1000;
-                }
-                board[move] = opponent;
-                if (checkWin(board) === opponent) {
-                    board[move] = null;
-                    return 500;
-                }
-                board[move] = null;
-                const row = Math.floor(move / 4);
-                const col = move % 4;
-                if ((row === 1 || row === 2) && (col === 1 || col === 2)) return 10;
-                if ((row === 0 || row === 3) && (col === 0 || col === 3)) return 5;
-                return 1;
-            });
-            const zipped = moves.map((move, i) => ({ move, weight: weights[i] }));
-            zipped.sort((a, b) => b.weight - a.weight);
-            for (let i = 0; i < moves.length; i++) {
-                moves[i] = zipped[i].move;
-            }
-        }
-
-        // Global solver cache
-        const cache = new Map();
+        // Exact perfect-play solver shared with the game (solver-core.js)
+        const solver = TicTacTwistSolver.createSolver();
+        const cache = { get size() { return solver.size(); } };
         let totalEvaluated = 0;
 
-        // Player 1 = X (maximizing), Player 2 = O (minimizing)
-        // Score: +1 = X win, -1 = O win, 0 = Draw
+        // Score from X's view: 1 = X wins, -1 = O wins, 0 = draw
         function minimax(board, opponentLastMove, turn, depth, alpha, beta, lifelineSpent) {
-            const stateKey = board.map(x => x === null ? '.' : x).join('') + '|' + 
-                              opponentLastMove + '|' + turn + '|' + (lifelineSpent ? '1' : '0');
-            if (cache.has(stateKey)) {
-                return cache.get(stateKey);
-            }
-
-            totalEvaluated++;
-
-            const state = getGameState(board, opponentLastMove, turn, lifelineSpent);
-            if (state.terminal) {
-                let score = 0;
-                if (state.winner === 'X') score = 1;
-                else if (state.winner === 'O') score = -1;
-                return { score, move: -1 };
-            }
-
-            const isMaximizing = (turn === 'X');
-            const validMoves = getValidMoves(board, opponentLastMove, turn, lifelineSpent);
-            sortMoves(board, validMoves, turn);
-
-            let bestScore = isMaximizing ? -Infinity : Infinity;
-            let bestMove = -1;
-
-            for (let i = 0; i < validMoves.length; i++) {
-                const move = validMoves[i];
-                board[move] = turn;
-                
-                const nextTurn = (turn === 'X' ? 'O' : 'X');
-                const isPlayer2 = (turn === 'O');
-                const wasAdjacent = isAdjacent(move, opponentLastMove);
-                const nextLifelineSpent = lifelineSpent || (isPlayer2 && wasAdjacent);
-                
-                const result = minimax(board, move, nextTurn, depth + 1, alpha, beta, nextLifelineSpent);
-                board[move] = null;
-
-                if (isMaximizing) {
-                    if (result.score > bestScore) {
-                        bestScore = result.score;
-                        bestMove = move;
-                    }
-                    alpha = Math.max(alpha, bestScore);
-                    if (bestScore === 1) break; // Perfect win found
-                } else {
-                    if (result.score < bestScore) {
-                        bestScore = result.score;
-                        bestMove = move;
-                    }
-                    beta = Math.min(beta, bestScore);
-                    if (bestScore === -1) break; // Perfect opponent win found
-                }
-
-                if (beta <= alpha) break;
-            }
-
-            const result = { score: bestScore, move: bestMove };
-            cache.set(stateKey, result);
-            return result;
+            const before = solver.nodes();
+            const v = solver.evaluate(board, opponentLastMove, turn, lifelineSpent);
+            totalEvaluated += solver.nodes() - before;
+            return { score: (turn === 'X' ? v : -v) || 0, move: -1 };
         }
 
         // Symmetry types

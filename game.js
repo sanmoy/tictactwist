@@ -32,8 +32,8 @@ let titleClicks = [];
 let worker = null;
 let useFallbackSolver = false;
 
-// Transposition Cache for the Fallback Solver
-const fallbackCache = new Map();
+// Main-thread exact solver (file:// fallback and developer hints). See solver-core.js.
+const mainSolver = TicTacTwistSolver.createSolver();
 
 // Initialize the game when DOM content is loaded
 document.addEventListener('DOMContentLoaded', () => {
@@ -265,37 +265,9 @@ function executeMove(index) {
     }
 }
 
-// Checks if a cell index is adjacent to another cell index
-function isAdjacent(idx1, idx2) {
-    if (idx1 === -1 || idx2 === -1) return false;
-    const r1 = Math.floor(idx1 / 4);
-    const c1 = idx1 % 4;
-    const r2 = Math.floor(idx2 / 4);
-    const c2 = idx2 % 4;
-    return Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1;
-}
-
-// Get valid moves, incorporating Player 2's lifeline
-function getValidMoves(currentBoard, opponentLastMove, turn, lifelineUsed) {
-    const moves = [];
-    const isPlayer2 = (turn === 'O');
-    
-    for (let i = 0; i < 16; i++) {
-        if (currentBoard[i] === null) {
-            if (opponentLastMove === -1) {
-                moves.push(i);
-            } else {
-                const adjacent = isAdjacent(i, opponentLastMove);
-                if (!adjacent) {
-                    moves.push(i);
-                } else if (isPlayer2 && !lifelineUsed) {
-                    moves.push(i); // Lifeline allows playing adjacent cells
-                }
-            }
-        }
-    }
-    return moves;
-}
+// Rule helpers come from solver-core.js so the UI and the AI share one rule implementation.
+const isAdjacent = TicTacTwistSolver.isAdjacent;
+const getValidMoves = TicTacTwistSolver.getValidMoves;
 
 // Simple check for 4-in-a-row
 function checkWin(currentBoard) {
@@ -309,46 +281,18 @@ function checkWin(currentBoard) {
     return null;
 }
 
-// Calculates the best moves for the current player using Minimax AI logic
+// Best moves for the current player, from exact (perfect-play) move values
 function getHintMoves() {
-    fallbackCache.clear();
-    const validMoves = getValidMoves(board, lastMove, currentPlayer, lifelineSpent);
-    if (validMoves.length === 0) return [];
-    
-    const results = [];
-    for (const move of validMoves) {
-        // Place move
-        board[move] = currentPlayer;
-        
-        const nextTurn = (currentPlayer === 'X' ? 'O' : 'X');
-        const isPlayer2 = (currentPlayer === 'O');
-        const wasAdjacent = lastMove !== -1 && isAdjacent(move, lastMove);
-        const nextLifelineSpent = lifelineSpent || (isPlayer2 && wasAdjacent);
-        
-        // Solve starting from this configuration
-        const res = runMinimax(board, move, nextTurn, 0, -Infinity, Infinity, nextLifelineSpent);
-        
-        // Undo move
-        board[move] = null;
-        
-        // score is normalized relative to current player (higher = better for currentPlayer)
-        const score = (currentPlayer === aiColor) ? res.score : -res.score;
-        results.push({ move, score });
-    }
-    
-    // Sort moves by score descending (best move first)
-    const maxScore = Math.max(...results.map(r => r.score));
-    const bestMoves = results.filter(r => r.score === maxScore).map(r => r.move);
-    
+    const values = mainSolver.moveValues(board, lastMove, currentPlayer, lifelineSpent);
+    if (values.length === 0) return [];
+
+    const maxValue = Math.max(...values.map(v => v.value));
+    const bestMoves = values.filter(v => v.value === maxValue).map(v => v.move);
+
     // Pick up to 3 random moves from the tied best moves
-    const shuffled = bestMoves.sort(() => Math.random() - 0.5);
-    const selected = shuffled.slice(0, 3);
-    
-    // Map outcome descriptions
-    let outcomeLabel = "(Draw)";
-    if (maxScore > 50) outcomeLabel = "(Win)";
-    if (maxScore < -50) outcomeLabel = "(Loss)";
-    
+    const selected = bestMoves.sort(() => Math.random() - 0.5).slice(0, 3);
+    const outcomeLabel = maxValue > 0 ? "(Win)" : maxValue < 0 ? "(Loss)" : "(Draw)";
+
     return selected.map(move => {
         const row = Math.floor(move / 4) + 1;
         const col = (move % 4) + 1;
@@ -506,117 +450,15 @@ function hideThinking() {
 }
 
 /* =========================================================================
-   SYNCHRONOUS MINIMAX SOLVER
-   Used for calculations on the main thread and solving developer hints.
+   SYNCHRONOUS SOLVER (main thread, used under file://)
    ========================================================================= */
 
 function solveMinimaxSync() {
-    fallbackCache.clear();
-    
-    // Quick first move optimization
-    const isBoardEmpty = board.every(cell => cell === null);
-    if (isBoardEmpty) {
+    // Quick first move: every opening is a draw with perfect play
+    if (board.every(cell => cell === null)) {
         const centers = [5, 6, 9, 10];
         return { move: centers[Math.floor(Math.random() * centers.length)], lifelineUsed: false };
     }
-    
-    const result = runMinimax(board, lastMove, currentPlayer, 0, -Infinity, Infinity, lifelineSpent);
+    const result = mainSolver.bestMove(board, lastMove, currentPlayer, lifelineSpent);
     return { move: result.move, lifelineUsed: result.lifelineUsed };
-}
-
-function runMinimax(currentBoard, opponentLastMove, turn, depth, alpha, beta, lifelineUsed) {
-    const stateKey = currentBoard.map(x => x === null ? '.' : x).join('') + '|' + 
-                      opponentLastMove + '|' + turn + '|' + (lifelineUsed ? '1' : '0');
-    
-    if (fallbackCache.has(stateKey)) {
-        return fallbackCache.get(stateKey);
-    }
-    
-    // Check terminal
-    const winnerCheck = checkWin(currentBoard);
-    if (winnerCheck) {
-        const score = (winnerCheck.winner === aiColor) ? (100 - depth) : (-100 + depth);
-        return { score, move: -1, lifelineUsed: false };
-    }
-    
-    const validMoves = getValidMoves(currentBoard, opponentLastMove, turn, lifelineUsed);
-    if (validMoves.length === 0) {
-        return { score: 0, move: -1, lifelineUsed: false }; // Draw
-    }
-    
-    sortMovesForSync(currentBoard, validMoves, turn);
-    
-    const isMaximizing = (turn === aiColor);
-    let bestScore = isMaximizing ? -Infinity : Infinity;
-    let bestMove = -1;
-    let bestLifelineUsed = false;
-    
-    for (let i = 0; i < validMoves.length; i++) {
-        const move = validMoves[i];
-        
-        currentBoard[move] = turn;
-        
-        const nextTurn = (turn === 'X' ? 'O' : 'X');
-        const isPlayer2 = (turn === 'O');
-        const wasAdjacent = isAdjacent(move, opponentLastMove);
-        const nextLifelineUsed = lifelineUsed || (isPlayer2 && wasAdjacent);
-        
-        const result = runMinimax(currentBoard, move, nextTurn, depth + 1, alpha, beta, nextLifelineUsed);
-        
-        currentBoard[move] = null;
-        
-        if (isMaximizing) {
-            if (result.score > bestScore) {
-                bestScore = result.score;
-                bestMove = move;
-                bestLifelineUsed = (isPlayer2 && wasAdjacent);
-            }
-            alpha = Math.max(alpha, bestScore);
-        } else {
-            if (result.score < bestScore) {
-                bestScore = result.score;
-                bestMove = move;
-                bestLifelineUsed = (isPlayer2 && wasAdjacent);
-            }
-            beta = Math.min(beta, bestScore);
-        }
-        
-        if (beta <= alpha) {
-            break;
-        }
-    }
-    
-    const val = { score: bestScore, move: bestMove, lifelineUsed: bestLifelineUsed };
-    fallbackCache.set(stateKey, val);
-    return val;
-}
-
-function sortMovesForSync(currentBoard, moves, player) {
-    const opponent = player === 'X' ? 'O' : 'X';
-    const weights = moves.map(move => {
-        currentBoard[move] = player;
-        if (checkWin(currentBoard)) {
-            currentBoard[move] = null;
-            return 1000;
-        }
-        
-        currentBoard[move] = opponent;
-        if (checkWin(currentBoard)) {
-            currentBoard[move] = null;
-            return 500;
-        }
-        currentBoard[move] = null;
-        
-        const row = Math.floor(move / 4);
-        const col = move % 4;
-        if ((row === 1 || row === 2) && (col === 1 || col === 2)) return 10;
-        if ((row === 0 || row === 3) && (col === 0 || col === 3)) return 5;
-        return 1;
-    });
-    
-    const zipped = moves.map((move, i) => ({ move, weight: weights[i] }));
-    zipped.sort((a, b) => b.weight - a.weight);
-    for (let i = 0; i < moves.length; i++) {
-        moves[i] = zipped[i].move;
-    }
 }
