@@ -454,10 +454,9 @@ function hideThinking() {
    ========================================================================= */
 
 function solveMinimaxSync() {
-    // Quick first move: every opening is a draw with perfect play
+    // Empty board: weighted random opening (60% corner), see solver-core.js openingMove
     if (board.every(cell => cell === null)) {
-        const centers = [5, 6, 9, 10];
-        return { move: centers[Math.floor(Math.random() * centers.length)], lifelineUsed: false };
+        return { move: TicTacTwistSolver.openingMove(), lifelineUsed: false };
     }
     const result = mainSolver.bestMove(board, lastMove, currentPlayer, lifelineSpent);
     return { move: result.move, lifelineUsed: result.lifelineUsed };

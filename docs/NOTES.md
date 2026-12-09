@@ -47,3 +47,9 @@ So the AI never loses and converts every opponent mistake that creates a forced 
 ## Known issues
 - `test-minimax.js` is legacy (no lifeline, old buggy TT scheme). Superseded by `tools/prove-ai.js`; safe to delete.
 - Browsers may cache old `solver-worker.js` after edits — hard-reload when testing.
+
+## 2026-12-09 — AI opening: 60% corner, 40% other cells
+- Previously the AI as X always opened on a random centre (5, 6, 9, 10).
+- Now `solver-core.js` `openingMove()`: 60% a random corner, 40% a random one of the other 12 cells. Used by the worker and the file:// fallback.
+- Rationale (user decision): with the lifeline every opening is a draw, so this costs nothing; a corner leaves a human O the most losing first replies (3/15 vs centre 2/15, edge 0/15). Remaining 40% keeps variety.
+- Proof rerun with all 16 openings: AI as X — 711,693 games, 424,872 AI decisions, 0 losses, 0 value drops. AI as O unchanged (77,882 games, 0/0).

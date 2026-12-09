@@ -2,7 +2,7 @@
 //
 // For each AI side (X and O), walks every game the opponent can force: at opponent turns
 // every legal move (including lifeline uses) is tried; at AI turns the AI's actual move is
-// played (all 4 random centre openings when the AI is X). Checks, against the independent
+// played (every possible random opening when the AI is X). Checks, against the independent
 // exact solver in tools/solve-exact.js:
 //   1. The AI never loses.
 //   2. Every AI move keeps the exact game value (never throws away a win or a draw),
@@ -12,14 +12,13 @@
 'use strict';
 
 const path = require('path');
-const { createSolver, getValidMoves, isAdjacent, WINNING_LINES } = require(path.join(__dirname, '..', 'solver-core.js'));
+const { createSolver, getValidMoves, isAdjacent, WINNING_LINES, OPENING_MOVES } = require(path.join(__dirname, '..', 'solver-core.js'));
 const { createExact } = require('./solve-exact');
 
 const ai = createSolver();
 const exact = createExact(true); // the game always has the lifeline
 
 const wins = (board, p) => WINNING_LINES.some(l => l.every(i => board[i] === p));
-const CENTERS = [5, 6, 9, 10]; // the AI's random opening choices (solver-worker.js)
 
 function prove(aiSide) {
     const memo = new Map(); // position -> { outcome (AI view, worst case), games }
@@ -38,7 +37,7 @@ function prove(aiSide) {
             res = { outcome: 0, games: 1 };
         } else if (turn === aiSide) {
             const choices = board.every(c => c === null)
-                ? CENTERS.map(m => ({ move: m, lifelineUsed: false }))
+                ? OPENING_MOVES.map(m => ({ move: m, lifelineUsed: false }))
                 : [ai.bestMove(board, last, turn, ll)];
             const posValue = board.every(c => c === null) ? null : exact.value(board, last, turn, ll);
             if (posValue === 1) stats.aiWinPositions++;

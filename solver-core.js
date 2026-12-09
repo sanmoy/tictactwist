@@ -52,6 +52,19 @@
         return moves;
     }
 
+    // Opening move for an AI playing X on an empty board. With the lifeline every opening is a
+    // draw under perfect play, so this only affects variety and traps: a corner opening leaves a
+    // human O the most losing replies. 60% a random corner, 40% a random other cell.
+    const CORNERS = [0, 3, 12, 15];
+    const NON_CORNERS = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14];
+    const CORNER_OPENING_PROBABILITY = 0.6;
+    const OPENING_MOVES = CORNERS.concat(NON_CORNERS); // every possible opening (for proofs)
+
+    function openingMove(random = Math.random) {
+        const pool = random() < CORNER_OPENING_PROBABILITY ? CORNERS : NON_CORNERS;
+        return pool[Math.floor(random() * pool.length)];
+    }
+
     function createSolver() {
         // Sharded TT: a single Map is capped at ~16.7M entries.
         const SHARDS = 64;
@@ -201,7 +214,7 @@
         return { evaluate, moveValues, bestMove, clear, size, nodes: () => nodes };
     }
 
-    const api = { WINNING_LINES, isAdjacent, getValidMoves, createSolver };
+    const api = { WINNING_LINES, isAdjacent, getValidMoves, createSolver, openingMove, OPENING_MOVES, CORNER_OPENING_PROBABILITY };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.TicTacTwistSolver = api;
 })(typeof self !== 'undefined' ? self : this);

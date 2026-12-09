@@ -9,10 +9,9 @@ const TT_LIMIT = 8000000; // entries; clear beyond this to bound memory
 self.onmessage = function (e) {
     const { board, lastMove, turn, lifelineSpent } = e.data;
 
-    // Empty board: every opening is a draw with perfect play, so pick a random centre instantly.
+    // Empty board: weighted random opening (60% corner), see solver-core.js openingMove.
     if (board.every(cell => cell === null)) {
-        const centers = [5, 6, 9, 10];
-        self.postMessage({ move: centers[Math.floor(Math.random() * centers.length)], score: 0, lifelineUsed: false });
+        self.postMessage({ move: TicTacTwistSolver.openingMove(), score: 0, lifelineUsed: false });
         return;
     }
 
