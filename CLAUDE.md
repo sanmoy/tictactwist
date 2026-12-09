@@ -7,6 +7,9 @@
 - `.claude/launch.json` defines the `tictactwist` preview config.
 - Must be served over HTTP (Web Worker). Under `file://` the game falls back to a main-thread solver.
 
+## Publish
+- GitHub Pages serves `main` (repo root) at https://nascentsoftware.com/tictactwist/ — merging to main redeploys (~1 min). Every file in the repo is public there.
+
 ## Files
 - `index.html` / `style.css` — UI shell and styling.
 - `solver-core.js` — **single source of truth** for move rules and the perfect-play solver (negamax, W/D/L, alpha-beta, bound-flagged TT). Loaded by the worker, game.js, simulate.html and Node tools.
