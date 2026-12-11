@@ -169,6 +169,7 @@ function setupEventListeners() {
     const showRules = (e) => {
         e.preventDefault();
         e.stopPropagation(); // don't count towards the title easter egg
+        track('rules_view', { source: e.currentTarget.id === 'rules-star' ? 'star' : 'link' });
         const rules = document.getElementById('rules');
         rules.scrollIntoView({ behavior: 'smooth', block: 'center' });
         rules.classList.add('flash');
@@ -231,6 +232,8 @@ function resetGame() {
     lifelineActive = false;
     statusAnnouncement = "";
     aiRequestId++;
+    trackAbandoned('new_game');
+    resetGameStats();
     hideThinking();
     hideResult();
     
@@ -281,6 +284,7 @@ function executeMove(index) {
     // Check if player used their lifeline by placing in an adjacent cell on P2's turn
     if (currentPlayer === 'O' && lastMove !== -1 && isAdjacent(index, lastMove)) {
         lifelineSpent = true;
+        stats.lifeline = gameMode !== 'pve' ? 'o_player' : currentPlayer === aiColor ? 'ai' : 'player';
         statusAnnouncement = gameMode !== 'pve' ? "Player O used Lifeline! "
             : currentPlayer === aiColor ? "AI used its Lifeline! " : "You used your Lifeline! ";
         setTimeout(() => {
@@ -292,6 +296,10 @@ function executeMove(index) {
     // Always reset active lifeline state after a move is made
     lifelineActive = false;
     
+    if (stats.moves === 0) trackGameStart(index);
+    stats.moves++;
+    if (gameMode === 'pve' && currentPlayer === humanColor) stats.playerMoves++;
+
     board[index] = currentPlayer;
     lastMove = index;
     
@@ -312,7 +320,10 @@ function executeMove(index) {
     }
     
     updateUI();
-    if (winner) scheduleResult();
+    if (winner) {
+        trackGameEnd();
+        scheduleResult();
+    }
     
     // If game is not over, check if it's AI's turn
     if (!winner && gameMode === 'pve' && currentPlayer === aiColor) {
@@ -630,6 +641,7 @@ function nextTheme() {
     toast.classList.add('show');
     clearTimeout(themeToastTimer);
     themeToastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
+    track('theme_change', { theme: next.id });
 }
 
 /* =========================================================================
@@ -647,3 +659,93 @@ function solveMinimaxSync() {
     const result = mainSolver.bestMove(board, lastMove, currentPlayer, lifelineSpent);
     return { move: result.move, lifelineUsed: result.lifelineUsed };
 }
+
+/* =========================================================================
+   ANALYTICS (Google Analytics 4, own "Tic Tac Twist" property: G-48VQECMGVK)
+   index.html only loads gtag.js on nascentsoftware.com. Elsewhere events just
+   go to window.dataLayer; add ?analytics=debug to also log them to the console.
+   Event and parameter list: docs/ANALYTICS.md. Keep the two in sync.
+   ========================================================================= */
+
+const GAME_NAME = 'Tic Tac Twist';
+const ANALYTICS_DEBUG = /[?&]analytics=debug/.test(location.search);
+let stats = null;
+
+function resetGameStats() {
+    stats = { moves: 0, playerMoves: 0, startedAt: 0, lifeline: 'none', firstMove: 0, reported: false };
+}
+resetGameStats();
+
+function track(name, params) {
+    const p = Object.assign({ game_name: GAME_NAME }, params);
+    try { if (typeof gtag === 'function') gtag('event', name, p); } catch (e) { /* analytics must never break the game */ }
+    if (ANALYTICS_DEBUG) console.log('[analytics]', name, p);
+}
+
+// Settings shared by every game event.
+function gameContext() {
+    const pve = gameMode === 'pve';
+    return {
+        mode: pve ? 'vs_computer' : 'vs_human',
+        difficulty: pve ? difficulty : 'none',
+        player_side: pve ? humanColor : 'both',
+        theme: document.documentElement.getAttribute('data-theme') || 'paper',
+    };
+}
+
+function gameSeconds() {
+    return stats.startedAt ? Math.round((Date.now() - stats.startedAt) / 1000) : 0;
+}
+
+// Lifetime games started in this browser (stays on the device; not personal data).
+function bumpGamesPlayed() {
+    let n = 1;
+    try { n = (parseInt(localStorage.getItem('tt-games') || '0', 10) || 0) + 1; localStorage.setItem('tt-games', String(n)); } catch (e) {}
+    return n;
+}
+
+// Sent on the first move, so page loads and setting changes don't count as games.
+function trackGameStart(firstCell) {
+    if (gameMode === 'online') return;
+    stats.startedAt = Date.now();
+    stats.firstMove = firstCell + 1;
+    stats.gamesPlayed = bumpGamesPlayed();
+    stats.ctx = gameContext(); // frozen: a settings change resets the game, so it can't drift
+    track('game_start', Object.assign({}, stats.ctx, { first_move: stats.firstMove, games_played: stats.gamesPlayed }));
+}
+
+function trackGameEnd() {
+    if (gameMode === 'online' || stats.reported || stats.moves === 0) return;
+    stats.reported = true;
+    let result;
+    if (winner === 'Draw') result = 'draw';
+    else if (gameMode === 'pve') result = winner === humanColor ? 'win' : 'loss';
+    else result = winner === 'X' ? 'x_win' : 'o_win';
+    track('game_end', Object.assign({}, stats.ctx, {
+        result,
+        end_reason: winner === 'Draw' ? 'stalemate' : 'four_in_row',
+        moves: stats.moves,
+        player_moves: stats.ctx.mode === 'vs_computer' ? stats.playerMoves : stats.moves,
+        duration_sec: gameSeconds(),
+        lifeline: stats.lifeline,
+        first_move: stats.firstMove,
+        games_played: stats.gamesPlayed,
+    }));
+}
+
+// A game left unfinished: New Game or a settings change ('new_game'), or leaving the page ('page_closed').
+function trackAbandoned(how) {
+    if (!stats || gameMode === 'online' || stats.reported || stats.moves === 0 || winner) return;
+    stats.reported = true;
+    const p = Object.assign({}, stats.ctx, {
+        how,
+        moves: stats.moves,
+        player_moves: stats.ctx.mode === 'vs_computer' ? stats.playerMoves : stats.moves,
+        duration_sec: gameSeconds(),
+        lifeline: stats.lifeline,
+        games_played: stats.gamesPlayed,
+    });
+    if (how === 'page_closed') p.transport_type = 'beacon'; // still delivered while the page unloads
+    track('game_abandoned', p);
+}
+window.addEventListener('pagehide', () => trackAbandoned('page_closed'));
