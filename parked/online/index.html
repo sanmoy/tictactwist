@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe - Twist Edition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <!-- AI thinking overlay -->
+        <div id="thinking-overlay" class="thinking-overlay">
+            <div class="spinner"></div>
+            <div class="thinking-text">AI is thinking...</div>
+        </div>
+
+        <div class="header">
+            <h1 id="game-title">Tic Tac Twist</h1>
+            <p>The Adjacency Twist (4x4)</p>
+        </div>
+
+        <!-- ============ Home ============ -->
+        <section class="screen" id="screen-home">
+            <div class="screen-title">How do you want to play?</div>
+            <button class="choice" id="home-ai">
+                <span class="choice-icon">🤖</span>
+                <span><span class="choice-label">vs Computer</span><span class="choice-desc">Take on the perfect-play AI</span></span>
+            </button>
+            <button class="choice primary" id="home-friend">
+                <span class="choice-icon">🌐</span>
+                <span><span class="choice-label">Play a Friend</span><span class="choice-desc" id="home-friend-desc">Online — send a link, play on separate phones</span></span>
+            </button>
+        </section>
+
+        <!-- ============ Play a Friend: create or join ============ -->
+        <section class="screen" id="screen-friend">
+            <button class="link-btn" data-nav="home">← Back</button>
+            <div class="screen-title">Play a Friend</div>
+            <div class="pill" id="server-pill"><span class="pill-dot"></span><span class="pill-text">Waking up the server…</span></div>
+            <button class="choice" id="friend-create">
+                <span class="choice-icon">➕</span>
+                <span><span class="choice-label">Create a game</span><span class="choice-desc">Get a link to send your friend</span></span>
+            </button>
+            <button class="choice" id="friend-join">
+                <span class="choice-icon">🔑</span>
+                <span><span class="choice-label">Join with a code</span><span class="choice-desc">Your friend sent you a 4-letter code</span></span>
+            </button>
+        </section>
+
+        <!-- ============ Pick side ============ -->
+        <section class="screen" id="screen-side">
+            <button class="link-btn" data-nav="friend">← Back</button>
+            <div class="screen-title">Pick your side</div>
+            <div class="screen-sub">X always moves first. O gets one lifeline to break the adjacency rule.</div>
+            <button class="choice x" data-side="X">
+                <span class="choice-icon">X</span>
+                <span><span class="choice-label">Go first</span><span class="choice-desc">You play X</span></span>
+            </button>
+            <button class="choice o" data-side="O">
+                <span class="choice-icon">O</span>
+                <span><span class="choice-label">Go second</span><span class="choice-desc">You play O, with the lifeline</span></span>
+            </button>
+            <div class="form-error" id="side-error"></div>
+        </section>
+
+        <!-- ============ Invite / waiting ============ -->
+        <section class="screen" id="screen-invite">
+            <button class="link-btn" id="invite-cancel">✕ Cancel game</button>
+            <div class="screen-title">Invite your friend</div>
+            <div class="screen-sub">You're <span class="side-badge" id="invite-side">X</span> — share this code or link</div>
+            <div class="code-big" id="invite-code">----</div>
+            <div class="link-box" id="invite-link"></div>
+            <button class="btn btn-wa" id="share-wa">💬 Share on WhatsApp</button>
+            <div class="btn-row">
+                <button class="btn btn-ghost btn-small" id="share-native">📤 Share…</button>
+                <button class="btn btn-ghost btn-small" id="share-copy">📋 Copy link</button>
+            </div>
+            <div class="waiting-line"><span class="mini-spin"></span><span>Waiting for your friend to join…</span></div>
+        </section>
+
+        <!-- ============ Join with code ============ -->
+        <section class="screen" id="screen-join">
+            <button class="link-btn" data-nav="friend">← Back</button>
+            <div class="screen-title">Enter the code</div>
+            <div class="screen-sub">Ask your friend for the 4-letter code</div>
+            <div class="code-inputs" id="code-inputs">
+                <input maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Code letter 1">
+                <input maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Code letter 2">
+                <input maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Code letter 3">
+                <input maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Code letter 4">
+            </div>
+            <div class="form-error" id="join-error"></div>
+            <button class="btn btn-blue" id="join-submit" disabled>Join game</button>
+        </section>
+
+        <!-- ============ Opened an invite link ============ -->
+        <section class="screen" id="screen-invited">
+            <div class="screen-title" id="invited-title">You're invited! 🎉</div>
+            <div class="screen-sub" id="invited-sub">Game <b id="invited-code">----</b> is waiting for you.</div>
+            <div class="screen-sub" id="invited-side-line" hidden>You'll play <span class="side-badge" id="invited-side">O</span> <span id="invited-side-desc"></span></div>
+            <div class="pill" id="invited-pill"><span class="pill-dot"></span><span class="pill-text">Connecting…</span></div>
+            <button class="btn btn-blue" id="invited-accept" disabled>Join game</button>
+            <button class="btn btn-ghost btn-small" id="invited-decline">No thanks</button>
+        </section>
+
+        <!-- ============ Game ============ -->
+        <section class="screen" id="screen-game">
+            <!-- vs Computer top bar -->
+            <div class="top-bar" id="ai-bar">
+                <button class="link-btn" id="ai-home">← Home</button>
+            </div>
+            <!-- Online top bar -->
+            <div class="top-bar" id="online-bar" hidden>
+                <span class="chip">Game <b id="online-code">----</b></span>
+                <span>You are <span class="side-badge" id="online-side">X</span></span>
+                <button class="btn btn-ghost btn-small btn-inline" id="online-leave">Leave</button>
+            </div>
+            <div class="banner" id="online-banner" hidden></div>
+
+            <div class="controls">
+                <!-- Mode selection: Local 2-Player is hidden from the UI by product decision
+                     (online play covers human vs human). Code kept in game.js. -->
+                <div class="control-row" id="mode-row" hidden>
+                    <span class="control-label">Game Mode</span>
+                    <div class="btn-group">
+                        <button id="mode-pve" class="btn-option active">vs Computer</button>
+                        <button id="mode-pvp" class="btn-option">Local 2-Player</button>
+                    </div>
+                </div>
+
+                <!-- Play setting (only for PvE) -->
+                <div class="control-row" id="pve-settings">
+                    <span class="control-label">Play As</span>
+                    <div class="btn-group">
+                        <button id="play-x" class="btn-option active x-theme">X (First)</button>
+                        <button id="play-o" class="btn-option">O (Second)</button>
+                    </div>
+                </div>
+
+                <!-- Lifeline Button (Only for Player 2 / O) -->
+                <div class="control-row" id="lifeline-row">
+                    <span class="control-label" id="lifeline-label">P2 Lifeline</span>
+                    <button id="lifeline-btn" class="btn-lifeline" disabled>Use Lifeline</button>
+                </div>
+
+                <!-- Reset -->
+                <button id="reset-btn" class="btn-reset">New Game</button>
+            </div>
+
+            <!-- Status display -->
+            <div class="status-bar">
+                <span id="status-text">Player X's Turn</span>
+                <div class="turn-indicator">
+                    <span id="turn-dot" class="turn-dot x-turn"></span>
+                </div>
+            </div>
+
+            <!-- 4x4 Board -->
+            <div class="board-container" id="board">
+                <!-- Dynamically populated by game.js -->
+            </div>
+
+            <!-- Online game-over actions -->
+            <div class="over-actions" id="online-over" hidden>
+                <div class="screen-sub" id="rematch-note" hidden></div>
+                <button class="btn btn-blue" id="online-rematch">🔁 Rematch (swap sides)</button>
+                <button class="btn btn-ghost" id="online-home">Home</button>
+            </div>
+
+            <!-- Rules panel -->
+            <div class="rules-panel">
+                <h3>📖 Rules & Twist</h3>
+                <ul>
+                    <li>Get 4 consecutive marks in a row, column, or diagonal to win.</li>
+                    <li><strong>The Twist:</strong> You cannot play in any square adjacent (including diagonally) to the last cell marked by your opponent.</li>
+                    <li>Blocked cells are locked and styled with warning patterns.</li>
+                    <li><strong>Lifeline:</strong> Player 2 has a one-time lifeline to bypass the adjacency rule for a single move.</li>
+                    <li>If a player has no legal moves left on their turn, the game ends in a <strong>Draw (Stalemate)</strong>.</li>
+                </ul>
+            </div>
+
+            <!-- Hint panel (hidden by default) -->
+            <div id="hint-panel" class="hint-panel" style="display: none;">
+                <span class="hint-icon">💡</span>
+                <span id="hint-text" class="hint-text">Calculating best moves...</span>
+            </div>
+        </section>
+    </div>
+
+    <script src="solver-core.js"></script>
+    <script src="game.js"></script>
+    <script src="online.js"></script>
+</body>
+</html>

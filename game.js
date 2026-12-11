@@ -11,13 +11,33 @@ const WINNING_LINES = [
 // Game State variables
 let board = Array(16).fill(null);
 let currentPlayer = 'X'; // 'X' always goes first
-let gameMode = 'pve'; // 'pve' (Player vs Computer) or 'pvp' (Player vs Player)
+let gameMode = 'pve'; // 'pve' (vs Computer), 'pvp' (vs Human, same device), 'online' (parked, see parked/online)
 let humanColor = 'X'; // Human player's color in PvE
 let aiColor = 'O'; // AI player's color in PvE
 let lastMove = -1; // Index of the last placed mark
 let winner = null; // 'X', 'O', 'Draw', or null
 let winningCells = []; // Highlight winning cells
 let isAiThinking = false;
+let difficulty = 'hard';   // default (user decision 2026-12-11); 'easy' | 'medium' (ai-levels.js) | 'hard' (perfect solver)
+let aiRequestId = 0;       // bumps on every reset so a late AI reply from an old game is ignored
+let resultTimer = null;
+const AI_MIN_THINK_MS = 450;     // feels less abrupt than an instant reply
+const AI_OVERLAY_DELAY_MS = 700; // only show the spinner if the AI is genuinely slow
+const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+
+// Themes: cycle order = this list. CSS lives in style.css under [data-theme="..."].
+// The choice is kept in localStorage ('tt-theme'); ?theme=<name> forces one (see index.html).
+const THEMES = [
+    { id: 'paper', label: 'Paper & Ink' },
+    { id: 'midnight', label: 'Midnight Citrus' },
+    { id: 'sage', label: 'Sage Studio' },
+    { id: 'mono', label: 'Mono Pop' },
+];
+
+// Online mode state (driven by online.js; the server is authoritative)
+let onlineSide = null;     // 'X' or 'O' — this device's side
+let onlineHooks = null;    // { sendMove(index), canMove() } provided by online.js
+let onlineMoveCount = -1;  // server move counter, to detect new moves
 
 // Lifeline State (Only for Player 2 / 'O')
 let lifelineSpent = false;  // Tracks if the lifeline has been used in this game
@@ -65,24 +85,17 @@ function initWorker() {
             return;
         }
         
-        worker = new Worker('solver-worker.js');
+        // Same asset version as the page, so the worker never mixes old and new files.
+        const v = (document.querySelector('script[src^="game.js"]') || {}).src || '';
+        worker = new Worker('solver-worker.js' + (v.includes('?') ? v.slice(v.indexOf('?')) : ''));
         worker.onmessage = function(e) {
-            hideThinking();
-            const { move, lifelineUsed } = e.data;
-            if (lifelineUsed) {
-                lifelineSpent = true;
-                statusAnnouncement = "AI used its Lifeline! ";
-                setTimeout(() => {
-                    statusAnnouncement = "";
-                    updateUI();
-                }, 3000);
-            }
-            executeMove(move);
+            applyAiMove(e.data);
         };
         worker.onerror = function(err) {
             console.warn("Worker error, switching to main-thread solver fallback:", err);
             useFallbackSolver = true;
             hideThinking();
+            if (gameMode === 'pve' && !winner && currentPlayer === aiColor) triggerAiMove();
         };
     } catch (e) {
         console.warn("Web Worker initialization failed. Using main-thread solver fallback:", e);
@@ -122,12 +135,12 @@ function setupEventListeners() {
     // Mode selector
     const btnPve = document.getElementById('mode-pve');
     const btnPvp = document.getElementById('mode-pvp');
-    const pveSettings = document.getElementById('pve-settings');
+    const pveRows = document.querySelectorAll('.pve-only');
     
     btnPve.addEventListener('click', () => {
         btnPve.classList.add('active');
         btnPvp.classList.remove('active');
-        pveSettings.style.display = 'flex';
+        pveRows.forEach(r => { r.hidden = false; });
         gameMode = 'pve';
         resetGame();
     });
@@ -135,10 +148,40 @@ function setupEventListeners() {
     btnPvp.addEventListener('click', () => {
         btnPvp.classList.add('active');
         btnPve.classList.remove('active');
-        pveSettings.style.display = 'none';
+        pveRows.forEach(r => { r.hidden = true; });
         gameMode = 'pvp';
         resetGame();
     });
+
+    // Difficulty (vs Computer)
+    document.querySelectorAll('#difficulty-group .btn-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#difficulty-group .btn-option').forEach(b => b.classList.toggle('active', b === btn));
+            difficulty = btn.dataset.level;
+            resetGame();
+        });
+    });
+
+    // Theme button: cycle and remember
+    document.getElementById('theme-btn').addEventListener('click', nextTheme);
+
+    // Rules: the star by the title and the "Rules below" link scroll to the rules
+    const showRules = (e) => {
+        e.preventDefault();
+        e.stopPropagation(); // don't count towards the title easter egg
+        const rules = document.getElementById('rules');
+        rules.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        rules.classList.add('flash');
+        setTimeout(() => rules.classList.remove('flash'), 1200);
+    };
+    document.getElementById('rules-star').addEventListener('click', showRules);
+    document.getElementById('rules-link').addEventListener('click', showRules);
+
+    // Game-over dialog
+    document.getElementById('result-new').addEventListener('click', resetGame);
+    document.getElementById('result-close').addEventListener('click', hideResult);
+    document.getElementById('result').addEventListener('click', (e) => { if (e.target.id === 'result') hideResult(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideResult(); });
 
     // Color/Who goes first selector
     const btnPlayX = document.getElementById('play-x');
@@ -166,6 +209,7 @@ function setupEventListeners() {
         if (winner || isAiThinking) return;
         if (currentPlayer !== 'O') return; // Only Player 2 (O) can use lifeline
         if (lifelineSpent) return;
+        if (gameMode === 'online' && onlineSide !== 'O') return;
         
         lifelineActive = !lifelineActive;
         updateUI();
@@ -186,7 +230,9 @@ function resetGame() {
     lifelineSpent = false;
     lifelineActive = false;
     statusAnnouncement = "";
+    aiRequestId++;
     hideThinking();
+    hideResult();
     
     updateUI();
     
@@ -200,11 +246,17 @@ function resetGame() {
 function handleCellClick(index) {
     if (winner || isAiThinking) return;
     if (board[index] !== null) return;
+    if (gameMode === 'online' && (currentPlayer !== onlineSide || !onlineHooks || !onlineHooks.canMove())) return;
     
     // Check if cell is blocked (adjacent to the opponent's last move)
     const blocked = lastMove !== -1 && isAdjacent(index, lastMove);
     if (blocked && !lifelineActive) {
         triggerCellShake(index);
+        return;
+    }
+
+    if (gameMode === 'online') {
+        onlineHooks.sendMove(index); // board updates when the server confirms
         return;
     }
     
@@ -223,12 +275,14 @@ function triggerCellShake(index) {
 
 // Core move logic
 function executeMove(index) {
+    if (gameMode === 'online') return; // online moves come from the server (a late AI reply is dropped)
     if (board[index] !== null || winner) return;
     
     // Check if player used their lifeline by placing in an adjacent cell on P2's turn
     if (currentPlayer === 'O' && lastMove !== -1 && isAdjacent(index, lastMove)) {
         lifelineSpent = true;
-        statusAnnouncement = "Player O used Lifeline! ";
+        statusAnnouncement = gameMode !== 'pve' ? "Player O used Lifeline! "
+            : currentPlayer === aiColor ? "AI used its Lifeline! " : "You used your Lifeline! ";
         setTimeout(() => {
             statusAnnouncement = "";
             updateUI();
@@ -258,11 +312,43 @@ function executeMove(index) {
     }
     
     updateUI();
+    if (winner) scheduleResult();
     
     // If game is not over, check if it's AI's turn
     if (!winner && gameMode === 'pve' && currentPlayer === aiColor) {
         triggerAiMove();
     }
+}
+
+// Start a vs Computer game (home screen "vs Computer")
+function startAiGame() {
+    gameMode = 'pve';
+    onlineSide = null;
+    onlineMoveCount = -1;
+    resetGame();
+}
+
+// Online: adopt the server's authoritative state. `you` is this device's side.
+function applyOnlineState(s, you) {
+    const isNewMove = s.moves !== onlineMoveCount;
+    gameMode = 'online';
+    onlineSide = you;
+    board = s.board.slice();
+    currentPlayer = s.turn;
+    lastMove = s.lastMove;
+    lifelineSpent = s.lifelineSpent;
+    winner = s.result === 'draw' ? 'Draw' : s.result;
+    winningCells = s.winLine || [];
+    isAiThinking = false;
+    if (isNewMove) {
+        lifelineActive = false;
+        if (s.lastMoveLifeline && s.moves > 0) {
+            statusAnnouncement = (onlineSide === 'O' ? "You used your Lifeline! " : "Friend used their Lifeline! ");
+            setTimeout(() => { statusAnnouncement = ""; updateUI(); }, 3000);
+        }
+    }
+    onlineMoveCount = s.moves;
+    updateUI();
 }
 
 // Rule helpers come from solver-core.js so the UI and the AI share one rule implementation.
@@ -312,6 +398,9 @@ function updateUI() {
     } else {
         boardContainer.classList.remove('lifeline-active');
     }
+    const online = gameMode === 'online';
+    const myOnlineTurn = online && !winner && currentPlayer === onlineSide && onlineHooks && onlineHooks.canMove();
+    boardContainer.classList.toggle('not-my-turn', online && !myOnlineTurn);
     
     const cells = document.querySelectorAll('.cell');
     cells.forEach((cell, idx) => {
@@ -337,7 +426,7 @@ function updateUI() {
             const blocked = lastMove !== -1 && isAdjacent(idx, lastMove);
             if (blocked) {
                 cell.classList.add('blocked-cell');
-            } else {
+            } else if (!online || myOnlineTurn) {
                 // Apply hover preview class
                 cell.classList.add(currentPlayer === 'X' ? 'x-hover' : 'o-hover');
             }
@@ -346,14 +435,21 @@ function updateUI() {
 
     // Update Lifeline Button UI state
     const btnLifeline = document.getElementById('lifeline-btn');
-    if (lifelineSpent) {
+    document.getElementById('lifeline-label').textContent =
+        !online ? 'Second Player Lifeline' : onlineSide === 'O' ? 'Your Lifeline' : "Friend's Lifeline";
+    if (online && onlineSide === 'X') {
+        // X only sees whether the friend still holds the lifeline
+        btnLifeline.disabled = true;
+        btnLifeline.classList.remove('active');
+        btnLifeline.textContent = lifelineSpent ? 'Spent' : 'Available';
+    } else if (lifelineSpent) {
         btnLifeline.disabled = true;
         btnLifeline.textContent = "Lifeline (Spent)";
         btnLifeline.classList.remove('active');
     } else if (winner || isAiThinking) {
         btnLifeline.disabled = true;
         btnLifeline.classList.remove('active');
-    } else if (currentPlayer === 'O') {
+    } else if (currentPlayer === 'O' && (!online || myOnlineTurn)) {
         // Player 2's turn and lifeline is available
         btnLifeline.disabled = false;
         if (lifelineActive) {
@@ -374,10 +470,20 @@ function updateUI() {
     const statusText = document.getElementById('status-text');
     const turnDot = document.getElementById('turn-dot');
     
-    if (winner) {
+    if (online) {
+        turnDot.style.display = winner ? 'none' : 'inline-block';
+        turnDot.className = 'turn-dot ' + (currentPlayer === 'X' ? 'x-turn' : 'o-turn');
+        if (winner === 'Draw') statusText.textContent = "Stalemate! It's a Draw.";
+        else if (winner) statusText.textContent = winner === onlineSide ? 'You win! 🎉' : 'Your friend wins.';
+        else if (onlineHooks && onlineHooks.locked) statusText.textContent = 'Game ended.';
+        else if (currentPlayer === onlineSide) statusText.textContent = statusAnnouncement + 'Your turn';
+        else statusText.textContent = statusAnnouncement + 'Waiting for your friend…';
+    } else if (winner) {
         turnDot.style.display = 'none';
         if (winner === 'Draw') {
             statusText.textContent = "Stalemate! It's a Draw.";
+        } else if (gameMode === 'pve') {
+            statusText.textContent = winner === humanColor ? 'You win! 🎉' : 'The computer wins.';
         } else {
             statusText.textContent = `Player ${winner} Wins!`;
         }
@@ -386,7 +492,9 @@ function updateUI() {
         turnDot.className = 'turn-dot ' + (currentPlayer === 'X' ? 'x-turn' : 'o-turn');
         
         if (gameMode === 'pve' && currentPlayer === aiColor) {
-            statusText.textContent = "AI is thinking...";
+            statusText.textContent = statusAnnouncement + "AI is thinking…";
+        } else if (gameMode === 'pve') {
+            statusText.textContent = statusAnnouncement + `Your turn (${currentPlayer})`;
         } else {
             statusText.textContent = statusAnnouncement + `Player ${currentPlayer}'s Turn`;
         }
@@ -397,7 +505,7 @@ function updateUI() {
     const hintText = document.getElementById('hint-text');
     
     const isHumanTurn = !(gameMode === 'pve' && currentPlayer === aiColor);
-    if (hintActive && !winner && isHumanTurn) {
+    if (hintActive && !winner && isHumanTurn && !online) {
         hintPanel.style.display = 'flex';
         const hints = getHintMoves();
         if (hints.length > 0) {
@@ -411,42 +519,117 @@ function updateUI() {
 }
 
 // Triggers the AI solver (using worker or main-thread fallback)
+let aiStartedAt = 0;
+let overlayTimer = null;
+
 function triggerAiMove() {
     isAiThinking = true;
-    showThinking();
+    aiStartedAt = performance.now();
+    const id = aiRequestId;
+    overlayTimer = setTimeout(showThinking, AI_OVERLAY_DELAY_MS);
+    updateUI();
     
     if (useFallbackSolver) {
         setTimeout(() => {
             const result = solveMinimaxSync();
-            hideThinking();
-            if (result.lifelineUsed) {
-                lifelineSpent = true;
-                statusAnnouncement = "AI used its Lifeline! ";
-                setTimeout(() => {
-                    statusAnnouncement = "";
-                    updateUI();
-                }, 3000);
-            }
-            executeMove(result.move);
+            applyAiMove({ ...result, id });
         }, 80);
     } else {
         worker.postMessage({
+            id,
             board,
             lastMove,
             turn: currentPlayer,
             aiColor,
-            lifelineSpent
+            lifelineSpent,
+            level: difficulty
         });
     }
 }
 
+// AI reply from the worker or the main-thread fallback. Ignored if the game was reset meanwhile.
+function applyAiMove(data) {
+    if (data.id !== aiRequestId || gameMode !== 'pve') return;
+    const wait = Math.max(0, AI_MIN_THINK_MS - (performance.now() - aiStartedAt));
+    setTimeout(() => {
+        if (data.id !== aiRequestId) return;
+        hideThinking();
+        executeMove(data.move); // spends the lifeline and announces it if the move needed one
+    }, wait);
+}
+
 function showThinking() {
-    document.getElementById('thinking-overlay').classList.add('active');
+    if (isAiThinking) document.getElementById('thinking-overlay').classList.add('active');
 }
 
 function hideThinking() {
     isAiThinking = false;
+    clearTimeout(overlayTimer);
     document.getElementById('thinking-overlay').classList.remove('active');
+}
+
+/* =========================================================================
+   GAME-OVER DIALOG
+   ========================================================================= */
+
+function scheduleResult() {
+    clearTimeout(resultTimer);
+    resultTimer = setTimeout(showResult, winner === 'Draw' ? 500 : 900); // let the winning line show first
+}
+
+function showResult() {
+    if (!winner) return;
+    let emoji, title, text;
+    const level = LEVEL_NAMES[difficulty];
+    if (winner === 'Draw') {
+        const stuck = currentPlayer;
+        emoji = '🤝';
+        title = "Stalemate!";
+        text = gameMode === 'pve'
+            ? (stuck === humanColor ? "You have no legal square left, so it's a draw." : "The computer has no legal square left, so it's a draw.")
+            : `Player ${stuck} has no legal square left, so it's a draw.`;
+    } else if (gameMode === 'pve' && winner === humanColor) {
+        emoji = '🏆';
+        title = 'You win!';
+        text = `You beat the computer on ${level}.` + (difficulty !== 'hard' ? ' Ready for a harder level?' : '');
+    } else if (gameMode === 'pve') {
+        emoji = '🤖';
+        title = 'The computer wins';
+        text = `It got four in a row on ${level}. Try again?`;
+    } else {
+        emoji = '🏆';
+        title = `Player ${winner} wins!`;
+        text = 'Four in a row. Play again?';
+    }
+    document.getElementById('result-emoji').textContent = emoji;
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-text').textContent = text;
+    document.getElementById('result').hidden = false;
+    document.getElementById('result-new').focus();
+}
+
+function hideResult() {
+    clearTimeout(resultTimer);
+    document.getElementById('result').hidden = true;
+}
+
+/* =========================================================================
+   THEMES
+   ========================================================================= */
+
+let themeToastTimer = null;
+
+function nextTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || THEMES[0].id;
+    const i = THEMES.findIndex(t => t.id === current);
+    const next = THEMES[(i + 1) % THEMES.length];
+    document.documentElement.setAttribute('data-theme', next.id);
+    try { localStorage.setItem('tt-theme', next.id); } catch (e) { /* private mode: not remembered */ }
+    const toast = document.getElementById('theme-toast');
+    toast.textContent = `Theme: ${next.label}`;
+    toast.classList.add('show');
+    clearTimeout(themeToastTimer);
+    themeToastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
 }
 
 /* =========================================================================
@@ -454,6 +637,9 @@ function hideThinking() {
    ========================================================================= */
 
 function solveMinimaxSync() {
+    if (difficulty !== 'hard') {
+        return TicTacTwistLevels.chooseMove(board, lastMove, currentPlayer, lifelineSpent, difficulty);
+    }
     // Empty board: weighted random opening (60% corner), see solver-core.js openingMove
     if (board.every(cell => cell === null)) {
         return { move: TicTacTwistSolver.openingMove(), lifelineUsed: false };

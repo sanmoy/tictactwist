@@ -53,3 +53,43 @@ So the AI never loses and converts every opponent mistake that creates a forced 
 - Now `solver-core.js` `openingMove()`: 60% a random corner, 40% a random one of the other 12 cells. Used by the worker and the file:// fallback.
 - Rationale (user decision): with the lifeline every opening is a draw, so this costs nothing; a corner leaves a human O the most losing first replies (3/15 vs centre 2/15, edge 0/15). Remaining 40% keeps variety.
 - Proof rerun with all 16 openings: AI as X — 711,693 games, 424,872 AI decisions, 0 losses, 0 value drops. AI as O unchanged (77,882 games, 0/0).
+
+## 2026-12-09 — Online 2-player mode: design decisions
+- Full design: `docs/ONLINE.md`. Architecture: Azure Container Apps (scale-to-zero, max 1 replica, Node + WebSocket, rooms in memory). UI implemented in `index.html` + `online.js` (prototype page removed).
+- Home screen = **vs Computer** and **Play a Friend** only. **Local 2-Player (Pass & Play) is hidden from the UI but its code stays in `game.js`.** Don't delete it.
+- Host picks X or O (no random). A `?room=CODE` link goes straight to the online join screen, with no mode or side controls.
+
+## 2026-12-11 — Online mode built (local), not deployed
+- Server `server/server.js` plus client `online.js`. `game.js` gained `gameMode = 'online'`; the server is authoritative and the client never applies its own moves.
+- Tests: `node tools/test-online.js` (independent rule reference, 400 fuzzed games). Re-run after any rule or server change, and keep the server's rules in sync with `solver-core.js` (the server imports it).
+- While a waiting room's host is away (sharing in WhatsApp), the room is kept for 10 min, not just the 2-min seat grace.
+- The in-app Browser pane needs per-origin approval, so a LAN-IP page couldn't reach :8787 there. curl over the LAN IP works and the macOS firewall allows node and python, so phones should connect.
+- Not done: Dockerfile, Azure deployment, `PROD_SERVER_URL`.
+
+## 2026-12-11 — Online mode PARKED; release-polish round
+**Online parked (user decision).** Release the current game first. Code and design kept: `online.js`, `server/`, `tools/test-online.js` (still passes), `docs/ONLINE.md`. The online UI (home, Play a Friend, invite, join screens) is snapshotted in `parked/online/` because `index.html`/`style.css` were rebuilt. `game.js` keeps its inert online hooks. The earlier "hide Local 2-Player" decision is reversed for now: the landing page matches the published one, with "Local 2-Player" renamed **"vs Human"**.
+
+**UI changes (user requests):**
+- 🎨 theme button (top-right of the header, like Chinese checkers) cycles 4 flat themes: Paper & Ink (default), Midnight Citrus, Sage Studio, Mono Pop. Saved in `localStorage` key `tt-theme`; `?theme=<id>` forces one. Applied by an inline script in `<head>` before first paint. CSS: `[data-theme]` variable blocks at the top of `style.css`; list in `THEMES` (game.js) and the inline script.
+- Layout: phones = one column (title, status, board, options, rules). Tablet portrait = same, wider. Landscape ≥768 px wide and ≥500 px tall (iPad landscape, desktops) = board left, title + options + rules in a side panel.
+- ★ after the title and a "★ Rules below" link scroll to the rules and flash them (link hidden in landscape, where rules are always visible).
+- Game-over dialog: You win / The computer wins / Player X wins / Stalemate, with New Game and View Board (Esc or backdrop also closes).
+- AI replies wait at least 450 ms; the spinner shows only after 700 ms. Late AI replies from a reset game are ignored (request id). Previously a reset during a slow Hard reply could apply the old move to the new game.
+- Assets carry `?v=` (bump on every deploy); the worker reuses it for `importScripts`.
+
+**Difficulty levels (`ai-levels.js`, worker + fallback).** Hard = the proven perfect solver, unchanged (prove-ai.js re-run: PROOF PASSED). Easy/Medium = depth-limited negamax with a static line heuristic (open lines weighted 1/4/16, unspent lifeline +3 for O), random noise on root scores, always takes an immediate win, and spends O's lifeline only to block a winning square or when nothing else is legal (otherwise Medium wasted it on move 1). Easy: depth 1, noise 50. Medium: depth 2 (sees the opponent's immediate win, so it blocks), noise 30. Default level: Medium (later changed to Hard, see below).
+
+Measured with `node --max-old-space-size=8000 tools/sim-levels.js 1000 7` (1000 games per row, AI half X / half O). Human stand-ins: novice = random legal; casual = wins/blocks if possible, keeps lifeline, else random; careful = casual + never allows an immediate AI win; perfect = exact solver. Mistake = AI move that lowers the exact game value.
+
+| Level | vs novice (H/D/AI) | vs casual | vs careful | vs perfect | AI mistakes/move |
+|---|---|---|---|---|---|
+| Easy | 11/20/69 | 46/31/23 | 41/37/22 | 72/28/0 | ~24% |
+| Medium | 3/27/71 | 13/55/32 | 14/56/30 | 43/57/0 | ~16% |
+| Hard | 0/1/100 | 0/9/91 | 0/8/92 | 0/100/0 | 0% |
+
+Tuning notes: noise has a floor effect at depth 2 (noise 30→40 only moved careful-human wins 13%→15%); depth 2's blocking is what makes Medium solid. Real humans who build double threats should beat Medium more often than the "careful" stand-in does. Tune with `CONFIGS='{"name":{"depth":2,"noise":30}}' OPPS=careful,perfect node tools/sim-levels.js 1000`.
+
+## 2026-12-11 — Small follow-ups (user)
+- Default difficulty is now **Hard** (was Medium).
+- Lifeline label "P2 Lifeline" → **"Second Player Lifeline"**.
+- Online code, design and the parked UI snapshot are committed to the repo so work can resume on another machine.
