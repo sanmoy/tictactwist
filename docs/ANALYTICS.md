@@ -1,6 +1,6 @@
 # Analytics (Google Analytics 4)
 
-Status (2026-12-12): **published** (live on nascentsoftware.com/tictactwist/). Own GA4 property created and custom dimensions/metrics **registered** (2026-12-12). Dashboard: Data Studio (formerly Looker Studio) report not built yet; Data Studio first needs the owner's one-time account setup (country, company, Terms of Service).
+Status (2026-12-12): **published** (live on nascentsoftware.com/tictactwist/). Own GA4 property created and custom dimensions/metrics **registered** (2026-12-12). Dashboard built (2026-12-12): see below.
 
 ## Setup
 - Property: **"Tic Tac Twist"** (GA account nascentsoftware 362063361, property **569255835**). Web stream "Tic Tac Twist Web" (stream 16531256233, `https://nascentsoftware.com`), measurement ID **G-48VQECMGVK**. Settings: US, Los Angeles time, USD, Games, Small.
@@ -37,6 +37,13 @@ Custom definitions only apply to data received **after** they are registered, so
 - `game_name` is still sent but not registered (the property only holds this game).
 - Event-scoped dimensions (GA name → parameter): Game Mode → `mode`, Difficulty → `difficulty`, Player Side → `player_side`, Game Result → `result`, End Reason → `end_reason`, Lifeline Use → `lifeline`, Theme → `theme`, Abandon How → `how`, First Move → `first_move`.
 - Custom metrics: Game Moves → `moves` (standard), Player Moves → `player_moves` (standard), Games Played → `games_played` (standard; use Max, not Sum), Game Duration → `duration_sec` (seconds).
+
+## Dashboard
+Data Studio report **"Tic Tac Twist - Player Dashboard"** (nascentsoftware Google account): https://datastudio.google.com/reporting/bc22fcb1-07d2-4cf5-9f47-8dfe5b237ac7
+- Date picker defaults to the last 28 days including today. GA data shows up there a few hours to a day after play; use GA Realtime for live checks.
+- Scorecards: Active users; Games started (event count, filter `game_start`); Avg time per player = User engagement / Active users; Avg game length = Game Duration / Event count and Avg moves per game = Game Moves / Event count (both filtered to `game_end`).
+- Charts: active users per day; countries; Difficulty x Game Result games table (`game_end`); started / finished / abandoned counts (event name regex `game_(start|end|abandoned)`); new vs returning players with sessions per player.
+- Report filters "Games started", "Games finished", "Game lifecycle events" are reusable when adding charts.
 
 ## Demographics (age, gender)
 Not collectable by the game. GA can show age/gender/interests only with **Google Signals** on (Admin → Data collection), for signed-in Google users who allow ad personalisation. It needs a privacy-policy disclosure, and GA hides these rows when counts are small (thresholding), which at ~10 players a day means mostly no data; it can also hide rows in other reports. Not enabled.
