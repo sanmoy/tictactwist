@@ -93,3 +93,9 @@ Tuning notes: noise has a floor effect at depth 2 (noise 30→40 only moved care
 - Default difficulty is now **Hard** (was Medium).
 - Lifeline label "P2 Lifeline" → **"Second Player Lifeline"**.
 - Online code, design and the parked UI snapshot are committed to the repo so work can resume on another machine.
+
+## 2026-12-12 — Analytics added (branch `analytics`, not published)
+- Own GA4 property "Tic Tac Twist" (569255835, G-48VQECMGVK). First wired to the Zen Triangle property; switched 2026-12-12 at the user's request: one property per game (Chinese checkers will get its own). The 13 Tic Tac Twist custom definitions first registered in the Zen property were archived 2026-12-12 (Zen keeps only Game Name, Stage Number, Time to Complete Stage). Details: docs/ANALYTICS.md.
+- Events: game_start (on first move), game_end, game_abandoned, theme_change, rules_view. Verified locally via `window.dataLayer` with scripted games (vs Computer, vs Human, mid-game difficulty change, page close).
+- Age/gender: only via Google Signals, which small traffic mostly hides (thresholding). Not enabled; user to decide.
+- Custom definitions registered in GA 2026-12-12 (9 dimensions, 4 metrics). Pending: Data Studio dashboard (needs the user to authorise Data Studio API), publish.
