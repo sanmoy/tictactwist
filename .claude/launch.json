@@ -6,6 +6,12 @@
       "runtimeExecutable": "sh",
       "runtimeArgs": ["-c", "exec python3 -m http.server ${PORT:-8790}"],
       "port": 8790
+    },
+    {
+      "name": "tictactwist-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/server.js"],
+      "port": 8787
     }
   ]
 }
