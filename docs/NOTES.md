@@ -99,3 +99,8 @@ Tuning notes: noise has a floor effect at depth 2 (noise 30→40 only moved care
 - Events: game_start (on first move), game_end, game_abandoned, theme_change, rules_view. Verified locally via `window.dataLayer` with scripted games (vs Computer, vs Human, mid-game difficulty change, page close).
 - Age/gender: only via Google Signals, which small traffic mostly hides (thresholding). Not enabled; user to decide.
 - Custom definitions registered in GA 2026-12-12 (9 dimensions, 4 metrics). Pending: Data Studio dashboard (needs the user to authorise Data Studio API), publish.
+
+## 2026-12-12 — Full-board draw vs stalemate
+- End messages now split: board full with no winner → "Board full! It's a Draw." / dialog "It's a draw!"; squares left but none legal for the side to move → "Stalemate!" (unchanged). Both still report `result: draw` to analytics.
+- `tools/count-endings.js` enumerates every reachable position (with lifeline, 84.7M): 85,440 distinct full-board-draw finals and 1,118,572 stalemate finals, so both endings occur. Examples (cells 0–15) — full board: 0,1,3,4,2,8,6,13,11,9,7,14,5,15,12,10; stalemate: 0,1,3,4,2,8,6,12,5,7,9,11,13,15. Both replayed in the browser (vs Human) and showed the right message.
+- Theme name toast removed (it pushed the layout down/up on every 🎨 click).
