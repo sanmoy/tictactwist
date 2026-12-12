@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@500;700&display=swap">
     <!-- ASSET VERSION: bump ?v= on every deploy (also passed to the worker) -->
-    <link rel="stylesheet" href="style.css?v=20261212a">
+    <link rel="stylesheet" href="style.css?v=20261212c">
 </head>
 <body>
     <div class="game-container">
@@ -41,7 +41,6 @@
                 <button id="theme-btn" class="icon-btn" title="Change theme" aria-label="Change theme">🎨</button>
                 <h1 id="game-title">Tic Tac Twist<button class="rules-star" id="rules-star" title="See the rules" aria-label="See the rules">★</button></h1>
                 <p class="subtitle">The Adjacency Twist (4×4)<span class="rules-hint"><span class="sep"> · </span><a href="#rules" class="rules-link" id="rules-link">★ Rules below</a></span></p>
-                <div class="theme-toast" id="theme-toast" aria-live="polite"></div>
             </header>
 
             <div class="controls">
@@ -86,8 +85,9 @@
                     <li>Get 4 marks in a row, column, or diagonal to win. X always goes first.</li>
                     <li><strong>The Twist:</strong> you can't play in any square touching (even diagonally) your opponent's last move.</li>
                     <li>Blocked squares are shown striped.</li>
-                    <li><strong>Lifeline:</strong> Player 2 (O) may ignore the twist once per game.</li>
-                    <li>If the player to move has no legal square, the game is a <strong>Draw (Stalemate)</strong>.</li>
+                    <li><strong>Lifeline:</strong> Only once for Player 2, the constraint (twist) is waived. Click "Use Lifeline" during turn.</li>
+                    <li>If the board fills up with no winner, the game is a <strong>Draw</strong>.</li>
+                    <li>If squares are left but the player to move can't use any of them, the game is a <strong>Draw (Stalemate)</strong>.</li>
                 </ul>
             </section>
 
@@ -114,6 +114,8 @@
         </div>
     </div>
 
+    <footer class="site-footer">© 2026 AB &amp; SR · All rights reserved</footer>
+
     <!-- Game over -->
     <div id="result" class="result-backdrop" hidden>
         <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
@@ -127,9 +129,9 @@
         </div>
     </div>
 
-    <script src="solver-core.js?v=20261212a"></script>
-    <script src="ai-levels.js?v=20261212a"></script>
-    <script src="game.js?v=20261212a"></script>
+    <script src="solver-core.js?v=20261212c"></script>
+    <script src="ai-levels.js?v=20261212c"></script>
+    <script src="game.js?v=20261212c"></script>
     <!-- Online 2-player mode is parked (see parked/online/README.md): online.js is not loaded. -->
 </body>
 </html>

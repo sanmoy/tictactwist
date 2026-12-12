@@ -484,7 +484,7 @@ function updateUI() {
     if (online) {
         turnDot.style.display = winner ? 'none' : 'inline-block';
         turnDot.className = 'turn-dot ' + (currentPlayer === 'X' ? 'x-turn' : 'o-turn');
-        if (winner === 'Draw') statusText.textContent = "Stalemate! It's a Draw.";
+        if (winner === 'Draw') statusText.textContent = drawStatusText();
         else if (winner) statusText.textContent = winner === onlineSide ? 'You win! 🎉' : 'Your friend wins.';
         else if (onlineHooks && onlineHooks.locked) statusText.textContent = 'Game ended.';
         else if (currentPlayer === onlineSide) statusText.textContent = statusAnnouncement + 'Your turn';
@@ -492,7 +492,7 @@ function updateUI() {
     } else if (winner) {
         turnDot.style.display = 'none';
         if (winner === 'Draw') {
-            statusText.textContent = "Stalemate! It's a Draw.";
+            statusText.textContent = drawStatusText();
         } else if (gameMode === 'pve') {
             statusText.textContent = winner === humanColor ? 'You win! 🎉' : 'The computer wins.';
         } else {
@@ -583,6 +583,15 @@ function hideThinking() {
    GAME-OVER DIALOG
    ========================================================================= */
 
+// A draw is either a full board (true end) or a stalemate (squares left, none legal for the player to move).
+function isBoardFull() {
+    return board.every(cell => cell !== null);
+}
+
+function drawStatusText() {
+    return isBoardFull() ? "Board full! It's a Draw." : "Stalemate! It's a Draw.";
+}
+
 function scheduleResult() {
     clearTimeout(resultTimer);
     resultTimer = setTimeout(showResult, winner === 'Draw' ? 500 : 900); // let the winning line show first
@@ -592,7 +601,11 @@ function showResult() {
     if (!winner) return;
     let emoji, title, text;
     const level = LEVEL_NAMES[difficulty];
-    if (winner === 'Draw') {
+    if (winner === 'Draw' && isBoardFull()) {
+        emoji = '🤝';
+        title = "It's a draw!";
+        text = 'The board is full and nobody got four in a row.';
+    } else if (winner === 'Draw') {
         const stuck = currentPlayer;
         emoji = '🤝';
         title = "Stalemate!";
@@ -628,19 +641,12 @@ function hideResult() {
    THEMES
    ========================================================================= */
 
-let themeToastTimer = null;
-
 function nextTheme() {
     const current = document.documentElement.getAttribute('data-theme') || THEMES[0].id;
     const i = THEMES.findIndex(t => t.id === current);
     const next = THEMES[(i + 1) % THEMES.length];
     document.documentElement.setAttribute('data-theme', next.id);
     try { localStorage.setItem('tt-theme', next.id); } catch (e) { /* private mode: not remembered */ }
-    const toast = document.getElementById('theme-toast');
-    toast.textContent = `Theme: ${next.label}`;
-    toast.classList.add('show');
-    clearTimeout(themeToastTimer);
-    themeToastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
     track('theme_change', { theme: next.id });
 }
 

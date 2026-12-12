@@ -121,6 +121,7 @@ body {
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
     padding: 1.5rem 1rem;
@@ -132,6 +133,13 @@ button { font-family: inherit; }
 /* ======================= layout: phones (default) =======================
    One column: header, status, board, options, rules. The two column wrappers
    dissolve (display: contents) so their children can be ordered freely. */
+.site-footer {
+    margin-top: .75rem;
+    font-size: .75rem;
+    color: var(--muted);
+    text-align: center;
+}
+
 .game-container {
     width: 100%;
     max-width: 480px;
@@ -204,15 +212,6 @@ button { font-family: inherit; }
 .icon-btn:hover { transform: rotate(-12deg); }
 .icon-btn:active { transform: scale(.94); }
 
-.theme-toast {
-    height: 0;
-    overflow: visible;
-    font-size: .8rem;
-    color: var(--muted);
-    opacity: 0;
-    transition: opacity .2s ease;
-}
-.theme-toast.show { opacity: 1; height: auto; margin-top: 4px; }
 
 /* ============================== controls ============================== */
 .controls {
