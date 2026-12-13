@@ -28,6 +28,7 @@
 - `test-minimax.js` — legacy, superseded by tools/prove-ai.js.
 - Landing page = published layout: Mode (vs Computer / vs Human), Play As, Difficulty (Easy/Medium/Hard, default Hard), Lifeline, New Game. (While online mode was active, Local 2-Player was hidden; with online parked it is back as "vs Human".)
 - `docs/ANALYTICS.md` — Google Analytics 4 setup (own "Tic Tac Twist" property 569255835, G-48VQECMGVK; one GA property per game), game events and parameters, custom definitions to register. **Update it when changing events in game.js.** gtag only loads on nascentsoftware.com; test locally with `?analytics=debug` and read `window.dataLayer`.
+- `feedback.js` + `docs/FEEDBACK.md` — "Send feedback" footer link to a Google Form (name, country, feedback); country pre-filled from the browser time zone. Form owner, IDs and notification setup are in docs/FEEDBACK.md.
 - `docs/NOTES.md` — findings, decisions, known issues. **Read it before changing rules or AI.** Append new findings there.
 
 ## Rules (as implemented)

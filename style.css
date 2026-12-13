@@ -139,6 +139,8 @@ button { font-family: inherit; }
     color: var(--muted);
     text-align: center;
 }
+.feedback-link { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.feedback-link:hover { color: var(--text); }
 
 .game-container {
     width: 100%;
