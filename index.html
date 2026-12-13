@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@500;700&display=swap">
     <!-- ASSET VERSION: bump ?v= on every deploy (also passed to the worker) -->
-    <link rel="stylesheet" href="style.css?v=20261213a">
+    <link rel="stylesheet" href="style.css?v=20261213b">
 </head>
 <body>
     <div class="game-container">
@@ -114,7 +114,7 @@
         </div>
     </div>
 
-    <footer class="site-footer">© 2026 AB &amp; SR · All rights reserved</footer>
+    <footer class="site-footer">© 2026 AB &amp; SR · All rights reserved · <a id="feedback-link" class="feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSc7UyDAQUVouuKTKwGShx_HjNCu8UntztpzYXlJoXDI0aKcyg/viewform" target="_blank" rel="noopener">Send feedback</a></footer>
 
     <!-- Game over -->
     <div id="result" class="result-backdrop" hidden>
@@ -129,9 +129,10 @@
         </div>
     </div>
 
-    <script src="solver-core.js?v=20261213a"></script>
-    <script src="ai-levels.js?v=20261213a"></script>
-    <script src="game.js?v=20261213a"></script>
+    <script src="solver-core.js?v=20261213b"></script>
+    <script src="ai-levels.js?v=20261213b"></script>
+    <script src="game.js?v=20261213b"></script>
+    <script src="feedback.js?v=20261213b"></script>
     <!-- Online 2-player mode is parked (see parked/online/README.md): online.js is not loaded. -->
 </body>
 </html>
