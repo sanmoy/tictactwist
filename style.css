@@ -249,12 +249,8 @@ button { font-family: inherit; }
     transition: background-color .15s ease, color .15s ease;
 }
 .btn-option:hover { color: var(--text); }
-.btn-option.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
-.btn-option.active.x-theme { background: var(--x); color: var(--card); }
-.btn-option.active.o-theme { background: var(--o); color: var(--card); }
-[data-theme="midnight"] .btn-option.active.x-theme,
-[data-theme="midnight"] .btn-option.active.o-theme { color: #12162A; }
-#difficulty-group .btn-option.active { background: var(--accent); color: var(--accent-text); }
+/* One selected style for every option group (Mode, Play As, Difficulty), in every theme */
+.btn-option.active { background: var(--accent); color: var(--accent-text); }
 
 .btn-primary, .btn-secondary {
     width: 100%;

@@ -189,16 +189,16 @@ function setupEventListeners() {
     const btnPlayO = document.getElementById('play-o');
     
     btnPlayX.addEventListener('click', () => {
-        btnPlayX.classList.add('active', 'x-theme');
-        btnPlayO.classList.remove('active', 'o-theme');
+        btnPlayX.classList.add('active');
+        btnPlayO.classList.remove('active');
         humanColor = 'X';
         aiColor = 'O';
         resetGame();
     });
     
     btnPlayO.addEventListener('click', () => {
-        btnPlayO.classList.add('active', 'o-theme');
-        btnPlayX.classList.remove('active', 'x-theme');
+        btnPlayO.classList.add('active');
+        btnPlayX.classList.remove('active');
         humanColor = 'O';
         aiColor = 'X';
         resetGame();
